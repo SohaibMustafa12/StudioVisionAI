@@ -2,7 +2,7 @@
 # Run "Install.cmd" next to this file. Each person's data stays in their own %APPDATA%\StudioVisionAI.
 $ErrorActionPreference = "Stop"
 $AppName = "Studio Vision AI"
-$Version = "3.0.0"
+$Version = "3.1.0"
 $Src  = Join-Path $PSScriptRoot "app"
 $Dest = Join-Path $env:LOCALAPPDATA "Programs\$AppName"
 if (-not (Test-Path (Join-Path $Src "$AppName.exe"))) { throw "Unzip the whole folder first, then run Install.cmd." }

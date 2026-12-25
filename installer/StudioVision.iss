@@ -4,7 +4,7 @@
 ; %APPDATA%\StudioVisionAI + HKCU\Software\StudioVisionAI, are never bundled, and are kept on uninstall.
 
 #define AppName "Studio Vision AI"
-#define AppVersion "3.0.0"
+#define AppVersion "3.1.0"
 #define AppExe "Studio Vision AI.exe"
 #define AppUserModelId "StudioVisionAI.App.3"
 
@@ -50,6 +50,10 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+; the voice-cloning engine the app downloaded on request (no personal data in it)
+Type: filesandordirs; Name: "{localappdata}\StudioVisionAI\engine"
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im ""{#AppExe}"""; Flags: runhidden; RunOnceId: "StopApp"
