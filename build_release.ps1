@@ -4,7 +4,7 @@
 #   powershell -ExecutionPolicy Bypass -File build_release.ps1
 $ErrorActionPreference = "Stop"
 $Root    = $PSScriptRoot
-$Version = "3.0.0"
+$Version = "3.1.0"
 $Out     = Join-Path $Root "release"
 $Stage   = Join-Path $env:LOCALAPPDATA "StudioVisionAI\release-stage"
 

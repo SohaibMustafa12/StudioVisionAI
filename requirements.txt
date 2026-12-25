@@ -11,6 +11,6 @@ soundfile
 opencv-python-headless
 pyttsx3
 SpeechRecognition
-# Optional, heavy (offline voice cloning / offline recognition). The packaged app uses them from your
-# normal Python install if they're there:
+# Optional, heavy (offline voice cloning / offline recognition). The app can set these up by itself with
+# Voice Studio > My cloned voice > Install voice cloning (sv/engine_setup.py), or uses your own Python's:
 #   pip install f5-tts faster-whisper
