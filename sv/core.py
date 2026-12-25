@@ -126,6 +126,9 @@ PROFILES_DIR = os.path.join(DATA_DIR, "voice_profiles")
 HISTORY_DIR = os.path.join(DATA_DIR, "history")
 for _d in (PROFILES_DIR, HISTORY_DIR):
     os.makedirs(_d, exist_ok=True)
+# Private voice-cloning engine (see engine_setup.py). Local, not roaming: it is several GB and can be re-downloaded.
+ENGINE_DIR = os.environ.get("SV_ENGINE_DIR") or os.path.join(os.environ.get("LOCALAPPDATA") or DATA_DIR,
+                                                             "StudioVisionAI", "engine")
 TEMP_DIR = tempfile.mkdtemp(prefix="studiovision_")
 atexit.register(lambda: shutil.rmtree(TEMP_DIR, ignore_errors=True))
 

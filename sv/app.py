@@ -11,7 +11,7 @@ from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFormLayout, QLabel, QMainWindow,
                              QMenu, QMessageBox, QSystemTrayIcon, QVBoxLayout, QWidget)
 
-from . import APP_NAME, __version__
+from . import APP_NAME, __version__, engine_setup
 from .audio import AudioPlayer
 from .core import (DATA_DIR, HAS_EDGE, HAS_GTTS, HAS_NP, HAS_PYGAME, HAS_SD, HAS_SF, IS_WIN, get_resource_path,
                    log, total_ram_gb, warm_imports)
@@ -59,6 +59,8 @@ class Bridge(QObject):
     preload = pyqtSignal(str, str, str)  # step, state (wait/run/ok/fail/skip), detail
     words_refined = pyqtSignal(str, object)
     repaired = pyqtSignal(bool, str)
+    setup_progress = pyqtSignal(int, str)
+    setup_done = pyqtSignal(bool, str)
 
 
 def app_icon():
@@ -145,6 +147,14 @@ class SettingsDialog(QDialog):
         cl.addWidget(self.b_repair)
         lay.addWidget(c)
 
+        if engine_setup.installed():
+            c, cl = card("🧬 Voice cloning", "Installed. Removing it frees about 3 GB; your voice profiles are kept and "
+                                             "you can install it again from Voice Studio.")
+            self.b_unclone = GlowButton("🗑 Remove voice cloning", "ghost", None, 32)
+            self.b_unclone.clicked.connect(self._remove_cloning)
+            cl.addWidget(self.b_unclone)
+            lay.addWidget(c)
+
         c, cl = card("🪟 Windows")
         self.tray = QCheckBox("Keep running in the tray when I close the window (hotkeys keep working)")
         self.tray.setChecked(win.store.get("ui/close_to_tray", True, bool))
@@ -178,6 +188,24 @@ class SettingsDialog(QDialog):
                     lambda m: b.status.emit(m, "info")))
             except Exception as e:
                 b.repaired.emit(False, f"Repair failed: {e}")
+        threading.Thread(target=work, daemon=True).start()
+
+    def _remove_cloning(self):
+        if QMessageBox.question(self, "Remove voice cloning", "Remove the voice-cloning engine from this PC?"
+                                ) != QMessageBox.StandardButton.Yes:
+            return
+        self.b_unclone.setEnabled(False)
+        self.b_unclone.setText("⏳ Removing…")
+        b = self.win.bridge
+
+        def work():
+            try:
+                ENGINES.shutdown()
+                engine_setup.remove()
+                b.repaired.emit(True, "Voice cloning removed")
+            except Exception as e:
+                b.repaired.emit(False, f"Couldn't remove voice cloning: {e}")
+            b.engines.emit(ENGINES.detect())
         threading.Thread(target=work, daemon=True).start()
 
     def _apply_look(self, *_):
@@ -256,6 +284,8 @@ class StudioWindow(VoiceMixin, InterpreterMixin, QrMixin, LogoMixin, CardMixin, 
         b.preload.connect(self._on_preload)
         b.words_refined.connect(self._on_words_refined)
         b.repaired.connect(lambda ok, msg: self.set_status(msg, "ok" if ok else "error", toast=True))
+        b.setup_progress.connect(self._on_setup_progress)
+        b.setup_done.connect(self._on_setup_done)
         self.preload_state = {}
 
         self._build_ui()
@@ -605,6 +635,8 @@ class StudioWindow(VoiceMixin, InterpreterMixin, QrMixin, LogoMixin, CardMixin, 
         self.is_recording = False
         self.i_listening = False
         self.player.stop()
+        if self.engine_setup:
+            self.engine_setup.cancel()
         ENGINES.shutdown()
         if IS_WIN:
             hwnd = int(self.winId())

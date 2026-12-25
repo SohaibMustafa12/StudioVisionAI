@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 
+from . import engine_setup
 from .audio import WORK_SR, audio_duration, write_wav
 from .core import (DATA_DIR, FROZEN, HAS_EDGE, HAS_F5, HAS_GTTS, HAS_NP, HAS_PYTTSX3, HAS_SF, HAS_SR, HAS_WHISPER,
                    IS_MAC, IS_WIN, LANG_NAME, PREFERRED_LOCALE, STATIC_EDGE_VOICES, WELL_KNOWN_VOICES, bcp47,
@@ -407,6 +408,10 @@ class HeavyEngines:
         """Look for an outside Python that has the heavy packages (only needed when frozen/missing)."""
         if HAS_F5 and HAS_WHISPER:
             return self.caps()
+        if engine_setup.installed():  # the app's own engine always works as tested, so it comes first
+            self.external, self.ext_caps = engine_setup.PYTHON, engine_setup.caps()
+            return self.caps()
+        self.external, self.ext_caps = None, {"f5": False, "whisper": False, "edge": False}
         cache = os.path.join(DATA_DIR, "engines.json")
         try:
             with open(cache, encoding="utf-8") as f:
@@ -443,6 +448,11 @@ class HeavyEngines:
                 "external": self.external if not (HAS_F5 and HAS_WHISPER) else None}
 
     @property
+    def private(self):
+        """True when the outside Python is the engine this app installed itself."""
+        return self.external == engine_setup.PYTHON
+
+    @property
     def f5_loaded(self):
         return self.f5_model is not None or (self._procs["f5"] is not None and self.f5_device != "?")
 
@@ -458,6 +468,8 @@ class HeavyEngines:
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
         for k in ("PYTHONHOME", "PYTHONPATH", "TCL_LIBRARY", "TK_LIBRARY"):
             env.pop(k, None)
+        if self.private:
+            env = engine_setup.engine_env(env)
         proc = subprocess.Popen([self.external, "-u", script], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=errlog, text=True, encoding="utf-8", env=env, **hidden_window_kwargs())
         self._procs[kind] = proc
@@ -511,11 +523,14 @@ class HeavyEngines:
             if HAS_F5:
                 return self._f5_load_local(status)
             if self.external and self.ext_caps["f5"]:
-                status("Loading voice-cloning model in your Python install… (first run downloads ~1.3 GB)")
+                status("Loading the voice-cloning model…" if self.private else
+                       "Loading voice-cloning model in your Python install… (first run downloads ~1.3 GB)")
                 res = self._call("f5_load", status)
                 self.f5_device = res.get("device", "cpu")
                 return True
-            raise RuntimeError("F5-TTS isn't installed. Run:  pip install f5-tts  (free, runs offline)")
+            raise RuntimeError("voice cloning isn't installed yet — choose “My cloned voice” in Voice Studio and "
+                               "click Install voice cloning" if engine_setup.supported() else
+                               "F5-TTS isn't installed. Run:  pip install f5-tts  (free, runs offline)")
 
     def _f5_load_local(self, status):
         if self.f5_model is not None:

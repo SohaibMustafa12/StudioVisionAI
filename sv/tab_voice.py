@@ -12,8 +12,9 @@ import wave
 from PyQt6.QtCore import QTimer, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                             QMessageBox, QTextEdit, QVBoxLayout, QWidget)
+                             QMessageBox, QProgressBar, QTextEdit, QVBoxLayout, QWidget)
 
+from . import engine_setup
 from .audio import (BACKGROUNDS, VOICE_EFFECTS, audio_duration, audio_envelope, concat_files, convert_audio,
                     export_formats, process_speech, read_audio_mono, resample, write_wav)
 from .core import (DATA_DIR, FEATURED_TAGS, HAS_GTTS, HAS_NP, HAS_SD, LANG_NAME, LANGUAGES, PROFILES_DIR,
@@ -268,8 +269,21 @@ class VoiceMixin:
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
-        self.clone_missing = hint("⚠️ Voice cloning needs F5-TTS (free & offline):  pip install f5-tts\n"
-                                  "Everything else in the app works without it.")
+        self.clone_missing = QWidget()
+        ml = QVBoxLayout(self.clone_missing)
+        ml.setContentsMargins(0, 0, 0, 4)
+        self.engine_setup = None
+        if engine_setup.supported():
+            self.setup_label = hint(self.SETUP_HINT)
+            self.btn_setup = GlowButton("⬇ Install voice cloning", "success", None, 36)
+            self.btn_setup.clicked.connect(self.toggle_engine_setup)
+            self.setup_bar = QProgressBar()
+            self.setup_bar.hide()
+            for x in (self.setup_label, self.setup_bar, self.btn_setup):
+                ml.addWidget(x)
+        else:
+            ml.addWidget(hint("⚠️ Voice cloning needs F5-TTS (free & offline):  pip install f5-tts\n"
+                              "Everything else in the app works without it."))
         lay.addWidget(self.clone_missing)
         self.profile_combo = QComboBox()
         self.profile_combo.currentIndexChanged.connect(self._on_profile_selected)
@@ -332,7 +346,57 @@ class VoiceMixin:
         self.clone_missing.setVisible(not f5)
         self.btn_load_f5.setEnabled(bool(f5))
         if f5 and caps.get("external"):
-            self.f5_state_label.setText(f"Uses your Python install for cloning: {caps['external']}")
+            self.f5_state_label.setText("Voice cloning is installed — the model loads on first use." if ENGINES.private
+                                        else f"Uses your Python install for cloning: {caps['external']}")
+
+    # ------------------------------------------------ one-click cloning setup
+    SETUP_HINT = (f"Voice cloning is a free, one-time download of about {engine_setup.DOWNLOAD_GB} GB. Python isn't "
+                  f"needed, and afterwards it runs on this PC without internet.")
+
+    def toggle_engine_setup(self):
+        if self.engine_setup:
+            self.btn_setup.setEnabled(False)
+            self.btn_setup.setText("Stopping…")
+            threading.Thread(target=self.engine_setup.cancel, daemon=True).start()
+            return
+        if QMessageBox.question(
+                self, "Install voice cloning",
+                f"This downloads about {engine_setup.DOWNLOAD_GB} GB and needs {engine_setup.NEED_FREE_GB:.0f} GB of "
+                f"free disk space while it installs.\n\nIt can take a while, and you can keep using the app "
+                f"meanwhile. If it's interrupted, click Install again to carry on.\n\nInstall now?"
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        b = self.bridge
+        setup = self.engine_setup = engine_setup.Installer(b.setup_progress.emit)
+        self.btn_setup.setText("Cancel")
+        self.setup_bar.setValue(0)
+        self.setup_bar.show()
+
+        def work():
+            try:
+                setup.run()
+                b.engines.emit(ENGINES.detect())
+                b.setup_done.emit(True, "Voice cloning is ready — record or import a voice to start")
+            except engine_setup.Cancelled:
+                b.setup_done.emit(False, "")
+            except Exception as e:
+                log.exception("Voice-cloning setup failed")
+                b.setup_done.emit(False, f"Voice cloning wasn't installed: {e}")
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_setup_progress(self, pct, msg):
+        self.setup_bar.setValue(pct)
+        self.setup_label.setText(msg)
+
+    def _on_setup_done(self, ok, msg):
+        self.engine_setup = None
+        self.setup_bar.hide()
+        self.btn_setup.setEnabled(True)
+        self.btn_setup.setText("⬇ Install voice cloning")
+        self.setup_label.setText(self.SETUP_HINT if ok or not msg else f"⚠️ {msg}\nClick Install to try again — "
+                                                                       f"it carries on where it stopped.")
+        self.set_status(msg or "Setup stopped — click Install to carry on later", "ok" if ok else
+                        "error" if msg else "info", toast=True)
 
     # ------------------------------------------------------------- helpers
     def _update_char_count(self):
@@ -572,6 +636,9 @@ class VoiceMixin:
         job = self._snapshot_job(text, lang)
         if not job["text"]:
             self.set_status("Type some text first", "warn")
+            return
+        if job["engine"] == self.ENGINE_CLONE and not ENGINES.caps()["f5"] and engine_setup.supported():
+            self.set_status("Voice cloning isn't installed yet — click Install voice cloning first", "warn", toast=True)
             return
         if job["engine"] == self.ENGINE_CLONE and not job["profile"] and not job["dialogue"]:
             self.set_status("Record or import a voice profile first (see the cloning panel)", "warn")
