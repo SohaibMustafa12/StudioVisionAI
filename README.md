@@ -1,4 +1,4 @@
-# Studio Vision AI 3.0
+# Studio Vision AI 3.1
 
 **An all-in-one creative studio for Windows: text-to-speech with 400+ voices, voice cloning, a live voice
 interpreter, a QR code designer and scanner, a logo and brand-kit generator, and a business-card maker.**
@@ -16,7 +16,7 @@ library used, how the app is built, and how to install it.
 
 ## ⬇️ Download
 
-**[Download Studio Vision AI for Windows](https://github.com/SohaibMustafa12/StudioVisionAI/releases/latest/download/StudioVisionAI-3.0.0-portable.zip)**
+**[Download Studio Vision AI for Windows](https://github.com/SohaibMustafa12/StudioVisionAI/releases/download/v3.1.0/StudioVisionAI-3.1.0-portable.zip)**
 (Windows 10 / 11, 64-bit)
 
 1. Click the link above. The zip downloads straight away.
@@ -26,6 +26,9 @@ library used, how the app is built, and how to install it.
 
 > If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**. The app isn't signed with
 > a paid code-signing certificate, which is normal for student and open-source projects.
+
+**Want voice cloning?** In Voice Studio choose **My cloned voice** and click **⬇ Install voice cloning**. It is a
+free, one-time download of about 2.1 GB (5 GB of free disk space while it installs).
 
 No admin rights and no Python are needed. To uninstall: **Settings → Apps → Installed apps → Studio Vision AI**.
 
@@ -101,6 +104,8 @@ Write a script with several speakers and each speaker automatically gets its own
 - **💾 Save audio** as MP3, WAV, OGG or FLAC.
 
 **Voice profiles (for cloning)**
+- **⬇ Install voice cloning** sets up everything cloning needs in one click, on PCs without Python too. You can
+  keep using the app meanwhile, and an interrupted download carries on where it stopped.
 - 🔴 **Record** your voice with the microphone, or 📥 **Import an audio file** (WAV / MP3 / FLAC / OGG).
 - Profiles are saved, named, and reusable; the app transcribes the sample automatically.
 
@@ -265,6 +270,7 @@ Open with `Ctrl+,`, the ⚙ button, or the tray menu.
   background (uses about 2–3 GB of memory; on PCs with less RAM the cloning model waits until it's needed). A
   badge in the header shows progress.
 - **🛠️ Repair:** *Repair voice engine* updates the Edge voice library if Microsoft changes its voice service.
+- **🧬 Voice cloning:** remove the downloaded cloning engine to free about 3 GB (shown once it's installed).
 - **🪟 Windows:** keep running in the tray, start with Windows (off / open window / quietly in tray), the
   "bring the app up" hotkey, and **Open data folder**.
 
@@ -278,7 +284,8 @@ Every setting and every field you fill in is remembered between launches.
 - Where things are kept:
   - History, voice profiles, logs: `%APPDATA%\StudioVisionAI`
   - Settings: the Windows registry under `HKEY_CURRENT_USER\Software\StudioVisionAI`
-- Uninstalling the app **keeps** this data. Delete `%APPDATA%\StudioVisionAI` yourself to remove it.
+  - Voice-cloning engine, if installed: `%LOCALAPPDATA%\StudioVisionAI\engine` (removed on uninstall)
+- Uninstalling the app **keeps** your history, voice profiles and settings. Delete `%APPDATA%\StudioVisionAI` yourself to remove it.
 - Wi-Fi passwords typed into QR Studio are never saved.
 - Online features send only the text or audio they need to the service doing the work: Edge voices
   (Microsoft), Google voice / Google translation / Google speech recognition (Google). The offline engines
@@ -321,11 +328,12 @@ pip install -r requirements.txt
 python studio_vision.pyw
 ```
 
-Optional, for offline voice cloning and offline speech recognition (large downloads):
+For offline voice cloning and offline speech recognition, use **Install voice cloning** in the app, or install
+them into your own Python (large downloads):
 ```bash
 pip install f5-tts faster-whisper
 ```
-The packaged app uses these from a normal Python install on the same PC if they are present. Everything else
+The packaged app also uses these from a normal Python install on the same PC if they are present. Everything else
 works without them.
 
 ---
@@ -408,6 +416,7 @@ StudioVisionAI/
     ├── audio.py             Playback, voice effects, generated music, mixing, export
     ├── speech.py            Text-to-speech and speech-recognition engines
     ├── worker.py            Separate process for heavy AI models (F5-TTS, Whisper)
+    ├── engine_setup.py      One-click voice-cloning install (private Python, packages, models)
     ├── graphics.py          Procedural logo renderer, fonts, palettes
     ├── qrtools.py           QR generation, styling, scanning, SVG and animation
     ├── exports.py           Brand kit and business-card rendering
@@ -432,6 +441,7 @@ StudioVisionAI/
 | "Windows protected your PC" when installing | Click **More info → Run anyway** |
 | Edge voices stopped working | Settings → **🔧 Repair voice engine** |
 | A hotkey doesn't work | Another app is using it. Pick a different one in Settings. |
-| Voice cloning / offline recognition unavailable | Install Python and run `pip install f5-tts faster-whisper` |
+| Voice cloning / offline recognition unavailable | Voice Studio → **My cloned voice** → **⬇ Install voice cloning** |
+| Voice-cloning install stopped or failed | Click **⬇ Install voice cloning** again; it carries on where it stopped. Details are in `engine_setup.log` in the data folder. |
 | No sound from a voice | Turn on **Auto-match the voice to the language** in Voice Studio |
 | Where's my stuff? | Settings → **📂 Open data folder** |
